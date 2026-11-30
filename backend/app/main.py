@@ -1,0 +1,35 @@
+"""FastAPI application factory."""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+import app.models  # noqa: F401  (register models on Base.metadata)
+from app.api.routes import documents, health, organizations
+from app.core.config import get_settings
+from app.db.session import Base, engine
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Temporary until Alembic migrations land (see ROADMAP.md).
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    for module in (health, organizations, documents):
+        app.include_router(module.router, prefix="/api/v1")
+    return app
+
+
+app = create_app()

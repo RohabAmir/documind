@@ -1,0 +1,44 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiError, createApiClient, formatBytes } from "./api";
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+describe("api client", () => {
+  it("lists organizations", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([{ id: 1, slug: "acme" }]));
+    const api = createApiClient("http://api", fetchMock);
+    const orgs = await api.listOrganizations();
+    expect(fetchMock).toHaveBeenCalledWith("http://api/orgs", undefined);
+    expect(orgs[0].slug).toBe("acme");
+  });
+
+  it("raises ApiError with the server detail", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ detail: "slug already taken" }, 409));
+    const api = createApiClient("http://api", fetchMock);
+    await expect(api.createOrganization("A", "acme")).rejects.toEqual(
+      new ApiError(409, "slug already taken"),
+    );
+  });
+
+  it("encodes the org slug in document URLs", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    const api = createApiClient("http://api", fetchMock);
+    await api.deleteDocument("a b", 3);
+    expect(fetchMock.mock.calls[0][0]).toBe("http://api/orgs/a%20b/documents/3");
+  });
+});
+
+describe("formatBytes", () => {
+  it.each([
+    [512, "512 B"],
+    [2048, "2.0 KB"],
+    [5 * 1024 * 1024, "5.0 MB"],
+  ])("%i -> %s", (input, expected) => {
+    expect(formatBytes(input)).toBe(expected);
+  });
+});

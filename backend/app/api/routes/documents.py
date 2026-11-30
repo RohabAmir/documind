@@ -1,0 +1,65 @@
+from typing import Annotated
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from sqlalchemy import select
+
+from app.api.deps import AppSettings, CurrentOrg, DbSession
+from app.models import Document
+from app.schemas.document import ChunkRead, DocumentDetail, DocumentRead
+from app.services.documents import IngestionError, count_chunks, ingest_text_document
+
+router = APIRouter(prefix="/orgs/{org_slug}/documents", tags=["documents"])
+
+
+def _get_doc(db: DbSession, org_id: int, document_id: int) -> Document:
+    doc = db.get(Document, document_id)
+    if doc is None or doc.organization_id != org_id:  # tenant isolation
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "document not found")
+    return doc
+
+
+@router.post("", response_model=DocumentRead, status_code=status.HTTP_201_CREATED)
+async def upload_document(
+    org: CurrentOrg,
+    db: DbSession,
+    settings: AppSettings,
+    file: Annotated[UploadFile, File()],
+    title: Annotated[str | None, Form()] = None,
+) -> Document:
+    data = await file.read(settings.max_upload_bytes + 1)
+    try:
+        return ingest_text_document(
+            db,
+            org,
+            filename=file.filename or "upload.txt",
+            content_type=file.content_type or "text/plain",
+            data=data,
+            settings=settings,
+            title=title,
+        )
+    except IngestionError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.get("", response_model=list[DocumentRead])
+def list_documents(org: CurrentOrg, db: DbSession) -> list[Document]:
+    stmt = select(Document).where(Document.organization_id == org.id).order_by(Document.id.desc())
+    return list(db.scalars(stmt))
+
+
+@router.get("/{document_id}", response_model=DocumentDetail)
+def get_document(document_id: int, org: CurrentOrg, db: DbSession) -> DocumentDetail:
+    doc = _get_doc(db, org.id, document_id)
+    base = DocumentRead.model_validate(doc).model_dump()
+    return DocumentDetail(**base, chunk_count=count_chunks(db, doc.id))
+
+
+@router.get("/{document_id}/chunks", response_model=list[ChunkRead])
+def list_chunks(document_id: int, org: CurrentOrg, db: DbSession):
+    return _get_doc(db, org.id, document_id).chunks
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(document_id: int, org: CurrentOrg, db: DbSession) -> None:
+    db.delete(_get_doc(db, org.id, document_id))
+    db.commit()
