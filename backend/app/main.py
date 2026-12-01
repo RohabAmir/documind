@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models  # noqa: F401  (register models on Base.metadata)
 from app.api.routes import documents, health, organizations
 from app.core.config import get_settings
+from app.core.request_id import RequestIDMiddleware
 from app.db.session import Base, engine
 
 
@@ -21,6 +22,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
