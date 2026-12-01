@@ -12,7 +12,7 @@ time.
 - [x] Docker Compose (Postgres + pgvector), CI, Makefile
 
 ## Phase 1: Solid backend core
-- [ ] Add a request ID middleware that sets an `X-Request-ID` response header (reusing the incoming one if present)
+- [x] Add a request ID middleware that sets an `X-Request-ID` response header (reusing the incoming one if present)
 - [ ] Add structured JSON logging configured from settings (`DOCUMIND_LOG_LEVEL`)
 - [ ] Add a global exception handler that returns a consistent `{"error": {"code", "message", "request_id"}}` body
 - [ ] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
