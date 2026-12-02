@@ -1,8 +1,12 @@
 """Application settings, loaded from environment variables (or a .env file)."""
 
 from functools import lru_cache
+from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
 class Settings(BaseSettings):
@@ -15,6 +19,12 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 5 * 1024 * 1024
     chunk_size: int = 1000
     chunk_overlap: int = 150
+    log_level: LogLevel = "INFO"
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _normalize_log_level(cls, value: object) -> object:
+        return value.upper() if isinstance(value, str) else value
 
 
 @lru_cache
