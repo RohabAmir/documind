@@ -17,8 +17,9 @@ describe("api client", () => {
     expect(orgs[0].slug).toBe("acme");
   });
 
-  it("raises ApiError with the server detail", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ detail: "slug already taken" }, 409));
+  it("raises ApiError with the server error message", async () => {
+    const body = { error: { code: "conflict", message: "slug already taken", request_id: "r1" } };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(body, 409));
     const api = createApiClient("http://api", fetchMock);
     await expect(api.createOrganization("A", "acme")).rejects.toEqual(
       new ApiError(409, "slug already taken"),

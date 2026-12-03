@@ -41,7 +41,8 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
       let detail = res.statusText;
       try {
         const body = await res.json();
-        detail = typeof body?.detail === "string" ? body.detail : JSON.stringify(body?.detail);
+        const message = body?.error?.message;
+        if (typeof message === "string") detail = message;
       } catch {
         /* non-JSON error body */
       }
