@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models  # noqa: F401  (register models on Base.metadata)
 from app.api.routes import documents, health, organizations
 from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
 from app.core.logging_config import configure_logging
 from app.core.request_id import RequestIDMiddleware
 from app.db.session import Base, engine
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    register_exception_handlers(app)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
         CORSMiddleware,
