@@ -1,12 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
-from sqlalchemy import select
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 
 from app.api.deps import AppSettings, CurrentOrg, DbSession
 from app.models import Document
-from app.schemas.document import ChunkRead, DocumentDetail, DocumentRead
-from app.services.documents import IngestionError, count_chunks, ingest_text_document
+from app.schemas.document import ChunkRead, DocumentDetail, DocumentPage, DocumentRead
+from app.services.documents import (
+    IngestionError,
+    count_chunks,
+    ingest_text_document,
+    list_documents,
+)
 
 router = APIRouter(prefix="/orgs/{org_slug}/documents", tags=["documents"])
 
@@ -41,10 +45,20 @@ async def upload_document(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
-@router.get("", response_model=list[DocumentRead])
-def list_documents(org: CurrentOrg, db: DbSession) -> list[Document]:
-    stmt = select(Document).where(Document.organization_id == org.id).order_by(Document.id.desc())
-    return list(db.scalars(stmt))
+@router.get("", response_model=DocumentPage)
+def list_documents_endpoint(
+    org: CurrentOrg,
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> DocumentPage:
+    docs, total = list_documents(db, org.id, limit=limit, offset=offset)
+    return DocumentPage(
+        items=[DocumentRead.model_validate(d) for d in docs],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{document_id}", response_model=DocumentDetail)

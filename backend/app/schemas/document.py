@@ -26,3 +26,10 @@ class ChunkRead(BaseModel):
 
 class DocumentDetail(DocumentRead):
     chunk_count: int
+
+
+class DocumentPage(BaseModel):
+    items: list[DocumentRead]
+    total: int
+    limit: int
+    offset: int

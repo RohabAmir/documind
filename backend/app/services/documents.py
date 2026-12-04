@@ -53,3 +53,20 @@ def ingest_text_document(
 def count_chunks(db: Session, document_id: int) -> int:
     stmt = select(func.count()).where(DocumentChunk.document_id == document_id)
     return db.scalar(stmt) or 0
+
+
+def list_documents(
+    db: Session, org_id: int, *, limit: int, offset: int
+) -> tuple[list[Document], int]:
+    """Return one page of an organization's documents (newest first) and the total count."""
+    total = db.scalar(
+        select(func.count()).select_from(Document).where(Document.organization_id == org_id)
+    )
+    stmt = (
+        select(Document)
+        .where(Document.organization_id == org_id)
+        .order_by(Document.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(db.scalars(stmt)), total or 0

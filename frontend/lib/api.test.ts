@@ -26,6 +26,15 @@ describe("api client", () => {
     );
   });
 
+  it("lists documents with pagination params", async () => {
+    const page = { items: [], total: 0, limit: 10, offset: 20 };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(page));
+    const api = createApiClient("http://api", fetchMock);
+    const result = await api.listDocuments("a b", { limit: 10, offset: 20 });
+    expect(fetchMock.mock.calls[0][0]).toBe("http://api/orgs/a%20b/documents?limit=10&offset=20");
+    expect(result.total).toBe(0);
+  });
+
   it("encodes the org slug in document URLs", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     const api = createApiClient("http://api", fetchMock);
