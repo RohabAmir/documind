@@ -22,6 +22,18 @@ export interface DocumentSummary {
   created_at: string;
 }
 
+export interface DocumentPage {
+  items: DocumentSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface PageParams {
+  limit?: number;
+  offset?: number;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -60,8 +72,15 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, slug }),
       }),
-    listDocuments: (orgSlug: string) =>
-      request<DocumentSummary[]>(`/orgs/${encodeURIComponent(orgSlug)}/documents`),
+    listDocuments: (orgSlug: string, page: PageParams = {}) => {
+      const query = new URLSearchParams();
+      if (page.limit !== undefined) query.set("limit", String(page.limit));
+      if (page.offset !== undefined) query.set("offset", String(page.offset));
+      const qs = query.toString();
+      return request<DocumentPage>(
+        `/orgs/${encodeURIComponent(orgSlug)}/documents${qs ? `?${qs}` : ""}`,
+      );
+    },
     uploadDocument: (orgSlug: string, file: File) => {
       const form = new FormData();
       form.append("file", file);

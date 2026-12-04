@@ -15,7 +15,7 @@ time.
 - [x] Add a request ID middleware that sets an `X-Request-ID` response header (reusing the incoming one if present)
 - [x] Add structured JSON logging configured from settings (`DOCUMIND_LOG_LEVEL`)
 - [x] Add a global exception handler that returns a consistent `{"error": {"code", "message", "request_id"}}` body
-- [ ] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
+- [x] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
 - [ ] Add pagination to the list organizations endpoint
 - [ ] Add `PATCH /orgs/{slug}` to rename an organization
 - [ ] Add `PATCH /documents/{id}` to rename a document's title
