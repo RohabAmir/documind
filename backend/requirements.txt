@@ -1,4 +1,6 @@
 fastapi==0.165.0
+# fastapi 0.165 is incompatible with opentelemetry-api 1.46 (get_logger signature change)
+opentelemetry-api==1.45.3
 uvicorn[standard]==0.55.0
 SQLAlchemy==2.1.9
 pydantic-settings==2.16.3
