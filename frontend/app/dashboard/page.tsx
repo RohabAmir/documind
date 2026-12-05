@@ -12,7 +12,7 @@ export default function Dashboard() {
   useEffect(() => {
     api
       .listOrganizations()
-      .then(setOrgs)
+      .then((page) => setOrgs(page.items))
       .catch((e: Error) => setError(e.message));
   }, []);
 

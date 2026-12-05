@@ -15,3 +15,10 @@ class OrganizationRead(BaseModel):
     name: str
     slug: str
     created_at: datetime
+
+
+class OrganizationPage(BaseModel):
+    items: list[OrganizationRead]
+    total: int
+    limit: int
+    offset: int

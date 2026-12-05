@@ -1,9 +1,12 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentOrg, DbSession
 from app.models import Organization
-from app.schemas.organization import OrganizationCreate, OrganizationRead
+from app.schemas.organization import OrganizationCreate, OrganizationPage, OrganizationRead
+from app.services.organizations import list_organizations
 
 router = APIRouter(prefix="/orgs", tags=["organizations"])
 
@@ -19,9 +22,19 @@ def create_organization(payload: OrganizationCreate, db: DbSession) -> Organizat
     return org
 
 
-@router.get("", response_model=list[OrganizationRead])
-def list_organizations(db: DbSession) -> list[Organization]:
-    return list(db.scalars(select(Organization).order_by(Organization.id)))
+@router.get("", response_model=OrganizationPage)
+def list_organizations_endpoint(
+    db: DbSession,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> OrganizationPage:
+    orgs, total = list_organizations(db, limit=limit, offset=offset)
+    return OrganizationPage(
+        items=[OrganizationRead.model_validate(o) for o in orgs],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{org_slug}", response_model=OrganizationRead)
