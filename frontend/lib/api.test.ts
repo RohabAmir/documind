@@ -10,11 +10,20 @@ function jsonResponse(body: unknown, status = 200) {
 
 describe("api client", () => {
   it("lists organizations", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([{ id: 1, slug: "acme" }]));
+    const page = { items: [{ id: 1, slug: "acme" }], total: 1, limit: 50, offset: 0 };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(page));
     const api = createApiClient("http://api", fetchMock);
-    const orgs = await api.listOrganizations();
+    const result = await api.listOrganizations();
     expect(fetchMock).toHaveBeenCalledWith("http://api/orgs", undefined);
-    expect(orgs[0].slug).toBe("acme");
+    expect(result.items[0].slug).toBe("acme");
+  });
+
+  it("lists organizations with pagination params", async () => {
+    const page = { items: [], total: 0, limit: 5, offset: 10 };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(page));
+    const api = createApiClient("http://api", fetchMock);
+    await api.listOrganizations({ limit: 5, offset: 10 });
+    expect(fetchMock.mock.calls[0][0]).toBe("http://api/orgs?limit=5&offset=10");
   });
 
   it("raises ApiError with the server error message", async () => {

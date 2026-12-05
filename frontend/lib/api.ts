@@ -11,6 +11,13 @@ export interface Organization {
   created_at: string;
 }
 
+export interface OrganizationPage {
+  items: Organization[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface DocumentSummary {
   id: number;
   organization_id: number;
@@ -63,24 +70,26 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
     return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
+  function pageQuery(page: PageParams): string {
+    const query = new URLSearchParams();
+    if (page.limit !== undefined) query.set("limit", String(page.limit));
+    if (page.offset !== undefined) query.set("offset", String(page.offset));
+    const qs = query.toString();
+    return qs ? `?${qs}` : "";
+  }
+
   return {
     health: () => request<{ status: string }>("/health"),
-    listOrganizations: () => request<Organization[]>("/orgs"),
+    listOrganizations: (page: PageParams = {}) =>
+      request<OrganizationPage>(`/orgs${pageQuery(page)}`),
     createOrganization: (name: string, slug: string) =>
       request<Organization>("/orgs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, slug }),
       }),
-    listDocuments: (orgSlug: string, page: PageParams = {}) => {
-      const query = new URLSearchParams();
-      if (page.limit !== undefined) query.set("limit", String(page.limit));
-      if (page.offset !== undefined) query.set("offset", String(page.offset));
-      const qs = query.toString();
-      return request<DocumentPage>(
-        `/orgs/${encodeURIComponent(orgSlug)}/documents${qs ? `?${qs}` : ""}`,
-      );
-    },
+    listDocuments: (orgSlug: string, page: PageParams = {}) =>
+      request<DocumentPage>(`/orgs/${encodeURIComponent(orgSlug)}/documents${pageQuery(page)}`),
     uploadDocument: (orgSlug: string, file: File) => {
       const form = new FormData();
       form.append("file", file);

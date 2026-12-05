@@ -16,7 +16,7 @@ time.
 - [x] Add structured JSON logging configured from settings (`DOCUMIND_LOG_LEVEL`)
 - [x] Add a global exception handler that returns a consistent `{"error": {"code", "message", "request_id"}}` body
 - [x] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
-- [ ] Add pagination to the list organizations endpoint
+- [x] Add pagination to the list organizations endpoint
 - [ ] Add `PATCH /orgs/{slug}` to rename an organization
 - [ ] Add `PATCH /documents/{id}` to rename a document's title
 - [ ] Add a `search` query parameter that filters documents by title (case-insensitive)
