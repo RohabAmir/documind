@@ -5,8 +5,13 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentOrg, DbSession
 from app.models import Organization
-from app.schemas.organization import OrganizationCreate, OrganizationPage, OrganizationRead
-from app.services.organizations import list_organizations
+from app.schemas.organization import (
+    OrganizationCreate,
+    OrganizationPage,
+    OrganizationRead,
+    OrganizationRename,
+)
+from app.services.organizations import list_organizations, rename_organization
 
 router = APIRouter(prefix="/orgs", tags=["organizations"])
 
@@ -40,3 +45,10 @@ def list_organizations_endpoint(
 @router.get("/{org_slug}", response_model=OrganizationRead)
 def get_organization(org: CurrentOrg) -> Organization:
     return org
+
+
+@router.patch("/{org_slug}", response_model=OrganizationRead)
+def rename_organization_endpoint(
+    payload: OrganizationRename, org: CurrentOrg, db: DbSession
+) -> Organization:
+    return rename_organization(db, org, name=payload.name)

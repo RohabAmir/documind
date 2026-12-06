@@ -42,3 +42,23 @@ def test_invalid_slug_rejected(client):
 
 def test_unknown_org_404(client):
     assert client.get("/api/v1/orgs/nope").status_code == 404
+
+
+def test_rename_organization_keeps_slug(client, org):
+    res = client.patch("/api/v1/orgs/acme", json={"name": "Acme Corp"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["name"] == "Acme Corp" and body["slug"] == "acme" and body["id"] == org["id"]
+    assert client.get("/api/v1/orgs/acme").json()["name"] == "Acme Corp"
+
+
+def test_rename_validates_name(client, org):
+    assert client.patch("/api/v1/orgs/acme", json={"name": ""}).status_code == 422
+    assert client.patch("/api/v1/orgs/acme", json={"name": "x" * 121}).status_code == 422
+    assert client.patch("/api/v1/orgs/acme", json={}).status_code == 422
+    assert client.get("/api/v1/orgs/acme").json()["name"] == "Acme"
+
+
+def test_rename_unknown_org_404(client):
+    res = client.patch("/api/v1/orgs/nope", json={"name": "Nope"})
+    assert res.status_code == 404

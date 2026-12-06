@@ -17,7 +17,7 @@ time.
 - [x] Add a global exception handler that returns a consistent `{"error": {"code", "message", "request_id"}}` body
 - [x] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
 - [x] Add pagination to the list organizations endpoint
-- [ ] Add `PATCH /orgs/{slug}` to rename an organization
+- [x] Add `PATCH /orgs/{slug}` to rename an organization
 - [ ] Add `PATCH /documents/{id}` to rename a document's title
 - [ ] Add a `search` query parameter that filters documents by title (case-insensitive)
 - [ ] Add a `sort` query parameter to list documents (`created_at`, `title`, `size_bytes`; asc/desc)

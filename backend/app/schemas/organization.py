@@ -8,6 +8,10 @@ class OrganizationCreate(BaseModel):
     slug: str = Field(min_length=2, max_length=64, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
+class OrganizationRename(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+
+
 class OrganizationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
