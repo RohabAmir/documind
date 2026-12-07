@@ -51,6 +51,39 @@ def test_rejects_empty_and_binary(client, org):
     assert client.post("/api/v1/orgs/acme/documents", files=files).status_code == 422
 
 
+def test_rename_document_changes_title_only(client, org):
+    doc = upload(client).json()
+    base = f"/api/v1/orgs/acme/documents/{doc['id']}"
+
+    res = client.patch(base, json={"title": "Renamed"})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["title"] == "Renamed" and body["id"] == doc["id"]
+    assert body["filename"] == doc["filename"] and body["size_bytes"] == doc["size_bytes"]
+
+    assert client.get(base).json()["title"] == "Renamed"
+    assert client.get("/api/v1/orgs/acme/documents").json()["items"][0]["title"] == "Renamed"
+
+
+def test_rename_document_validates_title(client, org):
+    doc = upload(client).json()
+    base = f"/api/v1/orgs/acme/documents/{doc['id']}"
+
+    assert client.patch(base, json={"title": ""}).status_code == 422
+    assert client.patch(base, json={"title": "x" * 256}).status_code == 422
+    assert client.patch(base, json={}).status_code == 422
+    assert client.get(base).json()["title"] == "notes"
+
+
+def test_rename_document_unknown_or_foreign_404(client, org):
+    client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"})
+    doc = upload(client).json()
+    assert client.patch("/api/v1/orgs/acme/documents/9999", json={"title": "X"}).status_code == 404
+    res = client.patch(f"/api/v1/orgs/globex/documents/{doc['id']}", json={"title": "X"})
+    assert res.status_code == 404
+    assert client.get(f"/api/v1/orgs/acme/documents/{doc['id']}").json()["title"] == "notes"
+
+
 def test_tenant_isolation(client, org):
     client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"})
     doc = upload(client).json()
