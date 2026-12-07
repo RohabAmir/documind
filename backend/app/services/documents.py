@@ -50,6 +50,14 @@ def ingest_text_document(
     return doc
 
 
+def rename_document(db: Session, doc: Document, *, title: str) -> Document:
+    """Change the document title. The filename and content are left untouched."""
+    doc.title = title
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
 def count_chunks(db: Session, document_id: int) -> int:
     stmt = select(func.count()).where(DocumentChunk.document_id == document_id)
     return db.scalar(stmt) or 0

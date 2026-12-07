@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class DocumentRead(BaseModel):
@@ -14,6 +14,10 @@ class DocumentRead(BaseModel):
     size_bytes: int
     status: str
     created_at: datetime
+
+
+class DocumentRename(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
 
 
 class ChunkRead(BaseModel):

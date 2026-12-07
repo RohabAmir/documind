@@ -18,7 +18,7 @@ time.
 - [x] Add pagination (`limit`, `offset`, `total`) to the list documents endpoint
 - [x] Add pagination to the list organizations endpoint
 - [x] Add `PATCH /orgs/{slug}` to rename an organization
-- [ ] Add `PATCH /documents/{id}` to rename a document's title
+- [x] Add `PATCH /documents/{id}` to rename a document's title
 - [ ] Add a `search` query parameter that filters documents by title (case-insensitive)
 - [ ] Add a `sort` query parameter to list documents (`created_at`, `title`, `size_bytes`; asc/desc)
 - [ ] Store a SHA-256 content hash on documents and reject duplicate uploads within an organization (409)

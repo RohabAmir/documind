@@ -4,12 +4,19 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, sta
 
 from app.api.deps import AppSettings, CurrentOrg, DbSession
 from app.models import Document
-from app.schemas.document import ChunkRead, DocumentDetail, DocumentPage, DocumentRead
+from app.schemas.document import (
+    ChunkRead,
+    DocumentDetail,
+    DocumentPage,
+    DocumentRead,
+    DocumentRename,
+)
 from app.services.documents import (
     IngestionError,
     count_chunks,
     ingest_text_document,
     list_documents,
+    rename_document,
 )
 
 router = APIRouter(prefix="/orgs/{org_slug}/documents", tags=["documents"])
@@ -66,6 +73,13 @@ def get_document(document_id: int, org: CurrentOrg, db: DbSession) -> DocumentDe
     doc = _get_doc(db, org.id, document_id)
     base = DocumentRead.model_validate(doc).model_dump()
     return DocumentDetail(**base, chunk_count=count_chunks(db, doc.id))
+
+
+@router.patch("/{document_id}", response_model=DocumentRead)
+def rename_document_endpoint(
+    document_id: int, payload: DocumentRename, org: CurrentOrg, db: DbSession
+) -> Document:
+    return rename_document(db, _get_doc(db, org.id, document_id), title=payload.title)
 
 
 @router.get("/{document_id}/chunks", response_model=list[ChunkRead])
