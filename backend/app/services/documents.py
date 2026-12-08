@@ -64,17 +64,22 @@ def count_chunks(db: Session, document_id: int) -> int:
 
 
 def list_documents(
-    db: Session, org_id: int, *, limit: int, offset: int
+    db: Session,
+    org_id: int,
+    *,
+    limit: int,
+    offset: int,
+    search: str | None = None,
 ) -> tuple[list[Document], int]:
-    """Return one page of an organization's documents (newest first) and the total count."""
-    total = db.scalar(
-        select(func.count()).select_from(Document).where(Document.organization_id == org_id)
-    )
-    stmt = (
-        select(Document)
-        .where(Document.organization_id == org_id)
-        .order_by(Document.id.desc())
-        .limit(limit)
-        .offset(offset)
-    )
-    return list(db.scalars(stmt)), total or 0
+    """Return one page of an organization's documents (newest first) and the total count.
+
+    ``search`` keeps only documents whose title contains it, case-insensitively.
+    """
+    conditions = [Document.organization_id == org_id]
+    term = search.strip() if search else ""
+    if term:
+        conditions.append(Document.title.icontains(term, autoescape=True))
+
+    total = db.scalar(select(func.count()).select_from(Document).where(*conditions))
+    stmt = select(Document).where(*conditions).order_by(Document.id.desc())
+    return list(db.scalars(stmt.limit(limit).offset(offset))), total or 0
