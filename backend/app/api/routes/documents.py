@@ -58,8 +58,9 @@ def list_documents_endpoint(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    search: Annotated[str | None, Query(max_length=255)] = None,
 ) -> DocumentPage:
-    docs, total = list_documents(db, org.id, limit=limit, offset=offset)
+    docs, total = list_documents(db, org.id, limit=limit, offset=offset, search=search)
     return DocumentPage(
         items=[DocumentRead.model_validate(d) for d in docs],
         total=total,

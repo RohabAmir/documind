@@ -44,6 +44,14 @@ describe("api client", () => {
     expect(result.total).toBe(0);
   });
 
+  it("lists documents with a search term", async () => {
+    const page = { items: [], total: 0, limit: 50, offset: 0 };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(page));
+    const api = createApiClient("http://api", fetchMock);
+    await api.listDocuments("acme", { search: "q1 report&x" });
+    expect(fetchMock.mock.calls[0][0]).toBe("http://api/orgs/acme/documents?search=q1+report%26x");
+  });
+
   it("encodes the org slug in document URLs", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     const api = createApiClient("http://api", fetchMock);

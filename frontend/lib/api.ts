@@ -41,6 +41,11 @@ export interface PageParams {
   offset?: number;
 }
 
+export interface DocumentListParams extends PageParams {
+  /** Case-insensitive title filter. Blank values are ignored by the server. */
+  search?: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -70,10 +75,11 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
     return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
-  function pageQuery(page: PageParams): string {
+  function pageQuery(params: DocumentListParams): string {
     const query = new URLSearchParams();
-    if (page.limit !== undefined) query.set("limit", String(page.limit));
-    if (page.offset !== undefined) query.set("offset", String(page.offset));
+    if (params.limit !== undefined) query.set("limit", String(params.limit));
+    if (params.offset !== undefined) query.set("offset", String(params.offset));
+    if (params.search !== undefined) query.set("search", params.search);
     const qs = query.toString();
     return qs ? `?${qs}` : "";
   }
@@ -88,8 +94,8 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, slug }),
       }),
-    listDocuments: (orgSlug: string, page: PageParams = {}) =>
-      request<DocumentPage>(`/orgs/${encodeURIComponent(orgSlug)}/documents${pageQuery(page)}`),
+    listDocuments: (orgSlug: string, params: DocumentListParams = {}) =>
+      request<DocumentPage>(`/orgs/${encodeURIComponent(orgSlug)}/documents${pageQuery(params)}`),
     uploadDocument: (orgSlug: string, file: File) => {
       const form = new FormData();
       form.append("file", file);

@@ -38,6 +38,53 @@ def test_list_paginates_newest_first(client, org):
     assert page["limit"] == 50 and page["offset"] == 0 and len(page["items"]) == 3
 
 
+def test_list_searches_titles_case_insensitively(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    for title in ["Quarterly Report", "quarterly notes", "Budget"]:
+        files = {"file": ("a.txt", b"some text", "text/plain")}
+        client.post(base, files=files, data={"title": title})
+
+    page = client.get(base, params={"search": "QUARTERLY"}).json()
+    assert page["total"] == 2
+    assert sorted(d["title"] for d in page["items"]) == ["Quarterly Report", "quarterly notes"]
+
+    page = client.get(base, params={"search": "bud"}).json()
+    assert page["total"] == 1 and page["items"][0]["title"] == "Budget"
+
+    assert client.get(base, params={"search": "nothing-matches"}).json()["total"] == 0
+
+
+def test_search_treats_wildcards_literally_and_ignores_blank(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    for title in ["100% done", "snake_case", "plain"]:
+        files = {"file": ("a.txt", b"some text", "text/plain")}
+        client.post(base, files=files, data={"title": title})
+
+    assert client.get(base, params={"search": "%"}).json()["total"] == 1
+    assert client.get(base, params={"search": "_"}).json()["total"] == 1
+    assert client.get(base, params={"search": "   "}).json()["total"] == 3
+    assert client.get(base, params={"search": ""}).json()["total"] == 3
+
+
+def test_search_combines_with_pagination(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    for i in range(3):
+        files = {"file": ("a.txt", b"some text", "text/plain")}
+        client.post(base, files=files, data={"title": f"report {i}"})
+    client.post(base, files={"file": ("a.txt", b"x", "text/plain")}, data={"title": "other"})
+
+    page = client.get(base, params={"search": "report", "limit": 2, "offset": 2}).json()
+    assert page["total"] == 3 and page["limit"] == 2 and page["offset"] == 2
+    assert [d["title"] for d in page["items"]] == ["report 0"]
+
+
+def test_search_is_tenant_scoped(client, org):
+    client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"})
+    upload(client)  # "notes" in acme
+    page = client.get("/api/v1/orgs/globex/documents", params={"search": "notes"}).json()
+    assert page["total"] == 0 and page["items"] == []
+
+
 def test_list_rejects_invalid_pagination(client, org):
     base = "/api/v1/orgs/acme/documents"
     assert client.get(base, params={"limit": 0}).status_code == 422
