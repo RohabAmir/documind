@@ -13,6 +13,8 @@ from app.schemas.document import (
 )
 from app.services.documents import (
     IngestionError,
+    SortField,
+    SortOrder,
     count_chunks,
     ingest_text_document,
     list_documents,
@@ -59,8 +61,12 @@ def list_documents_endpoint(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     search: Annotated[str | None, Query(max_length=255)] = None,
+    sort: Annotated[SortField, Query()] = "created_at",
+    order: Annotated[SortOrder, Query()] = "desc",
 ) -> DocumentPage:
-    docs, total = list_documents(db, org.id, limit=limit, offset=offset, search=search)
+    docs, total = list_documents(
+        db, org.id, limit=limit, offset=offset, search=search, sort=sort, order=order
+    )
     return DocumentPage(
         items=[DocumentRead.model_validate(d) for d in docs],
         total=total,
