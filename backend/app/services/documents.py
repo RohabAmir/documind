@@ -1,5 +1,7 @@
 """Document ingestion: decode, chunk and persist an uploaded file."""
 
+from typing import Literal
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -8,6 +10,14 @@ from app.models import Document, DocumentChunk, Organization
 from app.services.chunking import chunk_text
 
 SUPPORTED_TYPES = {"text/plain", "text/markdown", "text/x-markdown"}
+
+SortField = Literal["created_at", "title", "size_bytes"]
+SortOrder = Literal["asc", "desc"]
+_SORT_COLUMNS = {
+    "created_at": Document.created_at,
+    "title": Document.title,
+    "size_bytes": Document.size_bytes,
+}
 
 
 class IngestionError(ValueError):
@@ -70,16 +80,29 @@ def list_documents(
     limit: int,
     offset: int,
     search: str | None = None,
+    sort: SortField = "created_at",
+    order: SortOrder = "desc",
 ) -> tuple[list[Document], int]:
-    """Return one page of an organization's documents (newest first) and the total count.
+    """Return one page of an organization's documents and the total count.
 
-    ``search`` keeps only documents whose title contains it, case-insensitively.
+    Defaults to newest first. ``search`` keeps only documents whose title contains it,
+    case-insensitively. Ties on the sort column are broken by id in the same direction,
+    so pages never overlap or skip rows.
     """
     conditions = [Document.organization_id == org_id]
     term = search.strip() if search else ""
     if term:
         conditions.append(Document.title.icontains(term, autoescape=True))
 
+    descending = order == "desc"
+    column = _SORT_COLUMNS[sort]
+    stmt = (
+        select(Document)
+        .where(*conditions)
+        .order_by(
+            column.desc() if descending else column.asc(),
+            Document.id.desc() if descending else Document.id.asc(),
+        )
+    )
     total = db.scalar(select(func.count()).select_from(Document).where(*conditions))
-    stmt = select(Document).where(*conditions).order_by(Document.id.desc())
     return list(db.scalars(stmt.limit(limit).offset(offset))), total or 0

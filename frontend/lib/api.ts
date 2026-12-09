@@ -44,6 +44,10 @@ export interface PageParams {
 export interface DocumentListParams extends PageParams {
   /** Case-insensitive title filter. Blank values are ignored by the server. */
   search?: string;
+  /** Column to sort by. Defaults to `created_at` on the server. */
+  sort?: "created_at" | "title" | "size_bytes";
+  /** Sort direction. Defaults to `desc` on the server. */
+  order?: "asc" | "desc";
 }
 
 export class ApiError extends Error {
@@ -80,6 +84,8 @@ export function createApiClient(baseUrl: string = API_BASE_URL, fetchImpl: Fetch
     if (params.limit !== undefined) query.set("limit", String(params.limit));
     if (params.offset !== undefined) query.set("offset", String(params.offset));
     if (params.search !== undefined) query.set("search", params.search);
+    if (params.sort !== undefined) query.set("sort", params.sort);
+    if (params.order !== undefined) query.set("order", params.order);
     const qs = query.toString();
     return qs ? `?${qs}` : "";
   }

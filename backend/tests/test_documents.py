@@ -38,6 +38,48 @@ def test_list_paginates_newest_first(client, org):
     assert page["limit"] == 50 and page["offset"] == 0 and len(page["items"]) == 3
 
 
+def test_list_sorts_by_title_size_and_created_at(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    specs = [("Charlie", b"x" * 30), ("alpha", b"x" * 10), ("Bravo", b"x" * 20)]
+    ids = []
+    for title, content in specs:
+        files = {"file": ("a.txt", content, "text/plain")}
+        ids.append(client.post(base, files=files, data={"title": title}).json()["id"])
+
+    def titles(**params):
+        return [d["title"] for d in client.get(base, params=params).json()["items"]]
+
+    # Default: newest first, as before.
+    assert titles() == ["Bravo", "alpha", "Charlie"]
+    assert titles(sort="created_at", order="asc") == ["Charlie", "alpha", "Bravo"]
+    # Title sorting is by the stored string, so the order is case-sensitive.
+    assert titles(sort="title", order="asc") == ["Bravo", "Charlie", "alpha"]
+    assert titles(sort="title", order="desc") == ["alpha", "Charlie", "Bravo"]
+    assert titles(sort="size_bytes", order="asc") == ["alpha", "Bravo", "Charlie"]
+    assert titles(sort="size_bytes", order="desc") == ["Charlie", "Bravo", "alpha"]
+
+
+def test_sort_pages_do_not_overlap(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    for _ in range(5):  # identical sizes force ties on the sort column
+        files = {"file": ("a.txt", b"same size", "text/plain")}
+        client.post(base, files=files)
+
+    seen = []
+    for offset in (0, 2, 4):
+        page = client.get(
+            base, params={"sort": "size_bytes", "order": "asc", "limit": 2, "offset": offset}
+        ).json()
+        seen += [d["id"] for d in page["items"]]
+    assert len(seen) == 5 and len(set(seen)) == 5
+
+
+def test_list_rejects_unknown_sort_or_order(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    assert client.get(base, params={"sort": "filename"}).status_code == 422
+    assert client.get(base, params={"order": "sideways"}).status_code == 422
+
+
 def test_list_searches_titles_case_insensitively(client, org):
     base = "/api/v1/orgs/acme/documents"
     for title in ["Quarterly Report", "quarterly notes", "Budget"]:
