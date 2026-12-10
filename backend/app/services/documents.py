@@ -1,5 +1,6 @@
 """Document ingestion: decode, chunk and persist an uploaded file."""
 
+import hashlib
 from typing import Literal
 
 from sqlalchemy import func, select
@@ -24,6 +25,10 @@ class IngestionError(ValueError):
     pass
 
 
+class DuplicateDocumentError(Exception):
+    """The organization already holds a document with byte-identical content."""
+
+
 def ingest_text_document(
     db: Session,
     org: Organization,
@@ -45,12 +50,22 @@ def ingest_text_document(
     if not text.strip():
         raise IngestionError("file is empty")
 
+    content_hash = hashlib.sha256(data).hexdigest()
+    duplicate = db.scalar(
+        select(Document.id)
+        .where(Document.organization_id == org.id, Document.content_hash == content_hash)
+        .limit(1)
+    )
+    if duplicate is not None:
+        raise DuplicateDocumentError("an identical document already exists")
+
     doc = Document(
         organization_id=org.id,
         title=title or filename.rsplit(".", 1)[0],
         filename=filename,
         content_type=content_type,
         size_bytes=len(data),
+        content_hash=content_hash,
     )
     pieces = chunk_text(text, settings.chunk_size, settings.chunk_overlap)
     doc.chunks = [DocumentChunk(position=i, content=c) for i, c in enumerate(pieces)]

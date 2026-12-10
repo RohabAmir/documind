@@ -1,3 +1,6 @@
+import hashlib
+
+
 def upload(client, slug="acme", text="Hello world.\n\nSecond paragraph.", name="notes.md"):
     files = {"file": (name, text.encode(), "text/markdown")}
     return client.post(f"/api/v1/orgs/{slug}/documents", files=files)
@@ -21,7 +24,7 @@ def test_upload_list_get_chunks_delete(client, org):
 
 
 def test_list_paginates_newest_first(client, org):
-    ids = [upload(client).json()["id"] for _ in range(3)]
+    ids = [upload(client, text=f"Doc {i}.").json()["id"] for i in range(3)]
     base = "/api/v1/orgs/acme/documents"
 
     page = client.get(base, params={"limit": 2, "offset": 0}).json()
@@ -61,8 +64,8 @@ def test_list_sorts_by_title_size_and_created_at(client, org):
 
 def test_sort_pages_do_not_overlap(client, org):
     base = "/api/v1/orgs/acme/documents"
-    for _ in range(5):  # identical sizes force ties on the sort column
-        files = {"file": ("a.txt", b"same size", "text/plain")}
+    for i in range(5):  # identical sizes force ties on the sort column
+        files = {"file": ("a.txt", f"same size {i}".encode(), "text/plain")}
         client.post(base, files=files)
 
     seen = []
@@ -82,8 +85,8 @@ def test_list_rejects_unknown_sort_or_order(client, org):
 
 def test_list_searches_titles_case_insensitively(client, org):
     base = "/api/v1/orgs/acme/documents"
-    for title in ["Quarterly Report", "quarterly notes", "Budget"]:
-        files = {"file": ("a.txt", b"some text", "text/plain")}
+    for i, title in enumerate(["Quarterly Report", "quarterly notes", "Budget"]):
+        files = {"file": ("a.txt", f"some text {i}".encode(), "text/plain")}
         client.post(base, files=files, data={"title": title})
 
     page = client.get(base, params={"search": "QUARTERLY"}).json()
@@ -98,8 +101,8 @@ def test_list_searches_titles_case_insensitively(client, org):
 
 def test_search_treats_wildcards_literally_and_ignores_blank(client, org):
     base = "/api/v1/orgs/acme/documents"
-    for title in ["100% done", "snake_case", "plain"]:
-        files = {"file": ("a.txt", b"some text", "text/plain")}
+    for i, title in enumerate(["100% done", "snake_case", "plain"]):
+        files = {"file": ("a.txt", f"some text {i}".encode(), "text/plain")}
         client.post(base, files=files, data={"title": title})
 
     assert client.get(base, params={"search": "%"}).json()["total"] == 1
@@ -111,7 +114,7 @@ def test_search_treats_wildcards_literally_and_ignores_blank(client, org):
 def test_search_combines_with_pagination(client, org):
     base = "/api/v1/orgs/acme/documents"
     for i in range(3):
-        files = {"file": ("a.txt", b"some text", "text/plain")}
+        files = {"file": ("a.txt", f"some text {i}".encode(), "text/plain")}
         client.post(base, files=files, data={"title": f"report {i}"})
     client.post(base, files={"file": ("a.txt", b"x", "text/plain")}, data={"title": "other"})
 
@@ -178,3 +181,32 @@ def test_tenant_isolation(client, org):
     doc = upload(client).json()
     assert client.get(f"/api/v1/orgs/globex/documents/{doc['id']}").status_code == 404
     assert client.get("/api/v1/orgs/globex/documents").json()["items"] == []
+
+
+def test_upload_stores_sha256_of_the_bytes(client, org, db_session):
+    from app.models import Document
+
+    text = "Hashed content.\n"
+    doc_id = upload(client, text=text).json()["id"]
+
+    stored = db_session.get(Document, doc_id)
+    assert stored.content_hash == hashlib.sha256(text.encode()).hexdigest()
+
+
+def test_duplicate_content_in_same_org_is_rejected_with_409(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    assert upload(client, text="Same bytes.", name="first.txt").status_code == 201
+
+    # Different filename and title, identical bytes: still a duplicate.
+    files = {"file": ("second.txt", b"Same bytes.", "text/plain")}
+    res = client.post(base, files=files, data={"title": "Other title"})
+    assert res.status_code == 409
+    assert res.json()["error"]["code"] == "conflict"
+
+    assert client.get(base).json()["total"] == 1
+
+
+def test_same_content_is_allowed_in_another_org(client, org):
+    client.post("/api/v1/orgs", json={"name": "Beta", "slug": "beta"})
+    assert upload(client, text="Shared text.", slug="acme").status_code == 201
+    assert upload(client, text="Shared text.", slug="beta").status_code == 201
