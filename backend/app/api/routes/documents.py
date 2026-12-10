@@ -12,6 +12,7 @@ from app.schemas.document import (
     DocumentRename,
 )
 from app.services.documents import (
+    DuplicateDocumentError,
     IngestionError,
     SortField,
     SortOrder,
@@ -52,6 +53,8 @@ async def upload_document(
         )
     except IngestionError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except DuplicateDocumentError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
 
 @router.get("", response_model=DocumentPage)
