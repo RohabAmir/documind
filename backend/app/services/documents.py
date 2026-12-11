@@ -66,8 +66,10 @@ def ingest_text_document(
         content_type=content_type,
         size_bytes=len(data),
         content_hash=content_hash,
+        char_count=len(text),
     )
     pieces = chunk_text(text, settings.chunk_size, settings.chunk_overlap)
+    doc.chunk_count = len(pieces)
     doc.chunks = [DocumentChunk(position=i, content=c) for i, c in enumerate(pieces)]
     db.add(doc)
     db.commit()

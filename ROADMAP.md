@@ -22,7 +22,7 @@ time.
 - [x] Add a `search` query parameter that filters documents by title (case-insensitive)
 - [x] Add a `sort` query parameter to list documents (`created_at`, `title`, `size_bytes`; asc/desc)
 - [x] Store a SHA-256 content hash on documents and reject duplicate uploads within an organization (409)
-- [ ] Store the character count and the chunk count on the document row at ingestion time
+- [x] Store the character count and the chunk count on the document row at ingestion time
 - [ ] Add `GET /orgs/{slug}/stats` returning the document count, total bytes and total chunks
 - [ ] Add a `/api/v1/version` endpoint that returns the app version and git SHA (from settings)
 - [ ] Add a readiness endpoint `/api/v1/ready` separate from liveness `/api/v1/health`
