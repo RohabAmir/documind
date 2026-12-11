@@ -206,6 +206,30 @@ def test_duplicate_content_in_same_org_is_rejected_with_409(client, org):
     assert client.get(base).json()["total"] == 1
 
 
+def test_upload_stores_char_and_chunk_counts(client, org, db_session):
+    from app.models import Document
+
+    # Two paragraphs, each well under the chunk size, so they form one chunk.
+    text = "Hello world.\n\nSecond paragraph."
+    doc_id = upload(client, text=text).json()["id"]
+
+    stored = db_session.get(Document, doc_id)
+    assert stored.char_count == len(text)
+    assert stored.chunk_count == len(stored.chunks) == 1
+
+
+def test_chunk_count_matches_stored_chunks_for_long_text(client, org, db_session):
+    from app.models import Document
+
+    text = ("word " * 1000).strip()  # far larger than one chunk
+    doc_id = upload(client, text=text).json()["id"]
+
+    stored = db_session.get(Document, doc_id)
+    assert stored.char_count == len(text)
+    assert stored.chunk_count > 1
+    assert stored.chunk_count == len(stored.chunks)
+
+
 def test_same_content_is_allowed_in_another_org(client, org):
     client.post("/api/v1/orgs", json={"name": "Beta", "slug": "beta"})
     assert upload(client, text="Shared text.", slug="acme").status_code == 201

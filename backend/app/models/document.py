@@ -21,6 +21,9 @@ class Document(TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     # SHA-256 hex digest of the uploaded bytes. Nullable for rows created before hashing.
     content_hash: Mapped[str | None] = mapped_column(String(64), default=None)
+    # Set at ingestion. Nullable for rows created before these columns existed.
+    char_count: Mapped[int | None] = mapped_column(Integer, default=None)
+    chunk_count: Mapped[int | None] = mapped_column(Integer, default=None)
     status: Mapped[str] = mapped_column(String(20), default="ready")
 
     organization = relationship("Organization", back_populates="documents")
