@@ -21,6 +21,12 @@ class OrganizationRead(BaseModel):
     created_at: datetime
 
 
+class OrganizationStats(BaseModel):
+    document_count: int
+    total_bytes: int
+    total_chunks: int
+
+
 class OrganizationPage(BaseModel):
     items: list[OrganizationRead]
     total: int
