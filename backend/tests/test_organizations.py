@@ -62,3 +62,33 @@ def test_rename_validates_name(client, org):
 def test_rename_unknown_org_404(client):
     res = client.patch("/api/v1/orgs/nope", json={"name": "Nope"})
     assert res.status_code == 404
+
+
+def test_stats_empty_organization(client, org):
+    res = client.get("/api/v1/orgs/acme/stats")
+    assert res.status_code == 200
+    assert res.json() == {"document_count": 0, "total_bytes": 0, "total_chunks": 0}
+
+
+def test_stats_sum_documents_and_chunks(client, org):
+    base = "/api/v1/orgs/acme/documents"
+    client.post(base, files={"file": ("a.txt", b"x" * 30, "text/plain")})
+    client.post(base, files={"file": ("b.txt", b"y" * 12, "text/plain")})
+
+    stats = client.get("/api/v1/orgs/acme/stats").json()
+    assert stats["document_count"] == 2
+    assert stats["total_bytes"] == 42
+    assert stats["total_chunks"] >= 2
+
+
+def test_stats_are_scoped_to_the_organization(client, org):
+    client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"})
+    client.post("/api/v1/orgs/globex/documents", files={"file": ("g.txt", b"g" * 50, "text/plain")})
+
+    assert client.get("/api/v1/orgs/acme/stats").json()["document_count"] == 0
+    stats = client.get("/api/v1/orgs/globex/stats").json()
+    assert stats["document_count"] == 1 and stats["total_bytes"] == 50
+
+
+def test_stats_unknown_org_404(client):
+    assert client.get("/api/v1/orgs/nope/stats").status_code == 404

@@ -10,8 +10,13 @@ from app.schemas.organization import (
     OrganizationPage,
     OrganizationRead,
     OrganizationRename,
+    OrganizationStats,
 )
-from app.services.organizations import list_organizations, rename_organization
+from app.services.organizations import (
+    list_organizations,
+    organization_stats,
+    rename_organization,
+)
 
 router = APIRouter(prefix="/orgs", tags=["organizations"])
 
@@ -45,6 +50,14 @@ def list_organizations_endpoint(
 @router.get("/{org_slug}", response_model=OrganizationRead)
 def get_organization(org: CurrentOrg) -> Organization:
     return org
+
+
+@router.get("/{org_slug}/stats", response_model=OrganizationStats)
+def get_organization_stats(org: CurrentOrg, db: DbSession) -> OrganizationStats:
+    doc_count, total_bytes, total_chunks = organization_stats(db, org)
+    return OrganizationStats(
+        document_count=doc_count, total_bytes=total_bytes, total_chunks=total_chunks
+    )
 
 
 @router.patch("/{org_slug}", response_model=OrganizationRead)
