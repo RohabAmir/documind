@@ -24,7 +24,7 @@ time.
 - [x] Store a SHA-256 content hash on documents and reject duplicate uploads within an organization (409)
 - [x] Store the character count and the chunk count on the document row at ingestion time
 - [x] Add `GET /orgs/{slug}/stats` returning the document count, total bytes and total chunks
-- [ ] Add a `/api/v1/version` endpoint that returns the app version and git SHA (from settings)
+- [x] Add a `/api/v1/version` endpoint that returns the app version and git SHA (from settings)
 - [ ] Add a readiness endpoint `/api/v1/ready` separate from liveness `/api/v1/health`
 - [ ] Add Alembic with an initial migration matching the current models
 - [ ] Replace `create_all` on startup with a documented `alembic upgrade head` step

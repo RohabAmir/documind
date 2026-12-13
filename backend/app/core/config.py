@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="DOCUMIND_", extra="ignore")
 
     app_name: str = "DocuMind API"
+    app_version: str = "0.1.0"
+    git_sha: str = "unknown"
     environment: str = "development"
     database_url: str = "sqlite:///./documind.db"
     cors_origins: list[str] = ["http://localhost:3000"]

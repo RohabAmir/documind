@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  (register models on Base.metadata)
-from app.api.routes import documents, health, organizations
+from app.api.routes import documents, health, organizations, version
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging_config import configure_logging
@@ -24,7 +24,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings)
-    app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
     register_exception_handlers(app)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(
@@ -33,7 +33,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, organizations, documents):
+    for module in (health, version, organizations, documents):
         app.include_router(module.router, prefix="/api/v1")
     return app
 
