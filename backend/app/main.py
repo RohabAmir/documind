@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  (register models on Base.metadata)
-from app.api.routes import documents, health, organizations, version
+from app.api.routes import documents, health, organizations, ready, version
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging_config import configure_logging
@@ -33,7 +33,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    for module in (health, version, organizations, documents):
+    for module in (health, ready, version, organizations, documents):
         app.include_router(module.router, prefix="/api/v1")
     return app
 
