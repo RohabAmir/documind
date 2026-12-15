@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -27,6 +27,13 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_log_level(cls, value: object) -> object:
         return value.upper() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def _production_must_not_use_sqlite(self) -> "Settings":
+        is_production = self.environment.strip().lower() == "production"
+        if is_production and self.database_url.lower().startswith("sqlite"):
+            raise ValueError("DOCUMIND_DATABASE_URL must not point to SQLite in production")
+        return self
 
 
 @lru_cache
