@@ -29,7 +29,7 @@ time.
 - [ ] Add Alembic with an initial migration matching the current models
 - [ ] Replace `create_all` on startup with a documented `alembic upgrade head` step
 - [x] Add a settings validation test: production must not use SQLite
-- [ ] Add CSV ingestion (each row rendered as `column: value` lines)
+- [x] Add CSV ingestion (each row rendered as `column: value` lines)
 - [ ] Add HTML ingestion (strip tags and scripts, keep the text)
 - [ ] Add PDF ingestion behind a `DocumentParser` protocol (one parser per content type)
 - [ ] Add DOCX ingestion using the parser registry
