@@ -1,5 +1,6 @@
 """Document ingestion: decode, chunk and persist an uploaded file."""
 
+import csv
 import hashlib
 from typing import Literal
 
@@ -9,8 +10,10 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.models import Document, DocumentChunk, Organization
 from app.services.chunking import chunk_text
+from app.services.csv_text import csv_to_text
 
-SUPPORTED_TYPES = {"text/plain", "text/markdown", "text/x-markdown"}
+SUPPORTED_TYPES = {"text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv"}
+SUPPORTED_EXTENSIONS = (".txt", ".md", ".csv")
 
 SortField = Literal["created_at", "title", "size_bytes"]
 SortOrder = Literal["asc", "desc"]
@@ -39,7 +42,8 @@ def ingest_text_document(
     settings: Settings,
     title: str | None = None,
 ) -> Document:
-    if content_type not in SUPPORTED_TYPES and not filename.lower().endswith((".txt", ".md")):
+    lowered = filename.lower()
+    if content_type not in SUPPORTED_TYPES and not lowered.endswith(SUPPORTED_EXTENSIONS):
         raise IngestionError(f"unsupported file type: {content_type}")
     if len(data) > settings.max_upload_bytes:
         raise IngestionError("file too large")
@@ -49,6 +53,14 @@ def ingest_text_document(
         raise IngestionError("file must be UTF-8 text") from exc
     if not text.strip():
         raise IngestionError("file is empty")
+    if content_type in {"text/csv", "application/csv"} or lowered.endswith(".csv"):
+        # Index each row as `column: value` lines; a header-only file renders to nothing.
+        try:
+            text = csv_to_text(text)
+        except csv.Error as exc:
+            raise IngestionError("file is not valid CSV") from exc
+        if not text.strip():
+            raise IngestionError("file is empty")
 
     content_hash = hashlib.sha256(data).hexdigest()
     duplicate = db.scalar(
