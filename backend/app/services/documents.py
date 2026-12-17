@@ -11,9 +11,18 @@ from app.core.config import Settings
 from app.models import Document, DocumentChunk, Organization
 from app.services.chunking import chunk_text
 from app.services.csv_text import csv_to_text
+from app.services.html_text import html_to_text
 
-SUPPORTED_TYPES = {"text/plain", "text/markdown", "text/x-markdown", "text/csv", "application/csv"}
-SUPPORTED_EXTENSIONS = (".txt", ".md", ".csv")
+HTML_TYPES = {"text/html", "application/xhtml+xml"}
+SUPPORTED_TYPES = {
+    "text/plain",
+    "text/markdown",
+    "text/x-markdown",
+    "text/csv",
+    "application/csv",
+    *HTML_TYPES,
+}
+SUPPORTED_EXTENSIONS = (".txt", ".md", ".csv", ".html", ".htm")
 
 SortField = Literal["created_at", "title", "size_bytes"]
 SortOrder = Literal["asc", "desc"]
@@ -59,6 +68,11 @@ def ingest_text_document(
             text = csv_to_text(text)
         except csv.Error as exc:
             raise IngestionError("file is not valid CSV") from exc
+        if not text.strip():
+            raise IngestionError("file is empty")
+    if content_type in HTML_TYPES or lowered.endswith((".html", ".htm")):
+        # Keep the visible text only; markup and script bodies are not indexed.
+        text = html_to_text(text)
         if not text.strip():
             raise IngestionError("file is empty")
 
