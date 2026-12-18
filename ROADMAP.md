@@ -33,7 +33,7 @@ time.
 - [x] Add HTML ingestion (strip tags and scripts, keep the text)
 - [ ] Add PDF ingestion behind a `DocumentParser` protocol (one parser per content type)
 - [ ] Add DOCX ingestion using the parser registry
-- [ ] Add JSON ingestion that flattens nested keys into readable text
+- [x] Add JSON ingestion that flattens nested keys into readable text
 - [ ] Return per-file validation errors with a machine-readable code (`unsupported_type`, `too_large`, `empty`)
 
 ## Phase 2: Authentication and multi-tenancy

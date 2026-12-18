@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import json
 from typing import Literal
 
 from sqlalchemy import func, select
@@ -12,8 +13,10 @@ from app.models import Document, DocumentChunk, Organization
 from app.services.chunking import chunk_text
 from app.services.csv_text import csv_to_text
 from app.services.html_text import html_to_text
+from app.services.json_text import json_to_text
 
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
+JSON_TYPES = {"application/json"}
 SUPPORTED_TYPES = {
     "text/plain",
     "text/markdown",
@@ -21,8 +24,9 @@ SUPPORTED_TYPES = {
     "text/csv",
     "application/csv",
     *HTML_TYPES,
+    *JSON_TYPES,
 }
-SUPPORTED_EXTENSIONS = (".txt", ".md", ".csv", ".html", ".htm")
+SUPPORTED_EXTENSIONS = (".txt", ".md", ".csv", ".html", ".htm", ".json")
 
 SortField = Literal["created_at", "title", "size_bytes"]
 SortOrder = Literal["asc", "desc"]
@@ -73,6 +77,14 @@ def ingest_text_document(
     if content_type in HTML_TYPES or lowered.endswith((".html", ".htm")):
         # Keep the visible text only; markup and script bodies are not indexed.
         text = html_to_text(text)
+        if not text.strip():
+            raise IngestionError("file is empty")
+    if content_type in JSON_TYPES or lowered.endswith(".json"):
+        # Flatten nested keys into `path: value` lines; null and empty values are not indexed.
+        try:
+            text = json_to_text(text)
+        except (json.JSONDecodeError, RecursionError) as exc:
+            raise IngestionError("file is not valid JSON") from exc
         if not text.strip():
             raise IngestionError("file is empty")
 

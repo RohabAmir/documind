@@ -37,7 +37,7 @@ docker compose up --build
 | GET | `/api/v1/health` | Liveness and database check |
 | POST / GET | `/api/v1/orgs` | Create / list organizations |
 | GET | `/api/v1/orgs/{slug}` | Get an organization |
-| POST / GET | `/api/v1/orgs/{slug}/documents` | Upload (.txt/.md/.csv/.html) / list documents |
+| POST / GET | `/api/v1/orgs/{slug}/documents` | Upload (.txt/.md/.csv/.html/.json) / list documents |
 | GET / DELETE | `/api/v1/orgs/{slug}/documents/{id}` | Get / delete a document |
 | GET | `/api/v1/orgs/{slug}/documents/{id}/chunks` | Retrieval chunks |
 
