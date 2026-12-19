@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 
 from app.api.deps import AppSettings, CurrentOrg, DbSession
+from app.core.errors import ApiError
 from app.models import Document
 from app.schemas.document import (
     ChunkRead,
@@ -52,7 +53,7 @@ async def upload_document(
             title=title,
         )
     except IngestionError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+        raise ApiError(status.HTTP_422_UNPROCESSABLE_CONTENT, exc.code, str(exc)) from exc
     except DuplicateDocumentError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
 
