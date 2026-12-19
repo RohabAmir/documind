@@ -21,6 +21,20 @@ def error_body(code: str, message: str, request_id: str | None) -> dict:
     return {"error": {"code": code, "message": message, "request_id": request_id}}
 
 
+class ApiError(Exception):
+    """A domain error whose body carries its own stable, machine-readable ``code``.
+
+    Use it when the HTTP status alone is too coarse, e.g. a 422 that clients must tell apart
+    (`unsupported_type` vs `too_large`).
+    """
+
+    def __init__(self, status_code: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.code = code
+        self.message = message
+
+
 def _request_id(request: Request) -> str | None:
     return getattr(request.state, "request_id", None)
 
@@ -38,6 +52,13 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
         error_body(_code_for_status(exc.status_code), message, _request_id(request)),
         status_code=exc.status_code,
         headers=exc.headers,
+    )
+
+
+async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+    return JSONResponse(
+        error_body(exc.code, exc.message, _request_id(request)),
+        status_code=exc.status_code,
     )
 
 
@@ -67,5 +88,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+    app.add_exception_handler(ApiError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

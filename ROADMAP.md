@@ -34,7 +34,7 @@ time.
 - [ ] Add PDF ingestion behind a `DocumentParser` protocol (one parser per content type)
 - [ ] Add DOCX ingestion using the parser registry
 - [x] Add JSON ingestion that flattens nested keys into readable text
-- [ ] Return per-file validation errors with a machine-readable code (`unsupported_type`, `too_large`, `empty`)
+- [x] Return per-file validation errors with a machine-readable code (`unsupported_type`, `too_large`, `empty`)
 
 ## Phase 2: Authentication and multi-tenancy
 - [ ] Add a `User` model (email, hashed password, created_at) with Argon2 or bcrypt hashing

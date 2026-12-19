@@ -37,8 +37,18 @@ _SORT_COLUMNS = {
 }
 
 
+UNSUPPORTED_TYPE = "unsupported_type"
+TOO_LARGE = "too_large"
+EMPTY = "empty"
+INVALID_CONTENT = "invalid_content"
+
+
 class IngestionError(ValueError):
-    pass
+    """A file was rejected. ``code`` is a stable slug clients can branch on."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class DuplicateDocumentError(Exception):
@@ -57,36 +67,36 @@ def ingest_text_document(
 ) -> Document:
     lowered = filename.lower()
     if content_type not in SUPPORTED_TYPES and not lowered.endswith(SUPPORTED_EXTENSIONS):
-        raise IngestionError(f"unsupported file type: {content_type}")
+        raise IngestionError(UNSUPPORTED_TYPE, f"unsupported file type: {content_type}")
     if len(data) > settings.max_upload_bytes:
-        raise IngestionError("file too large")
+        raise IngestionError(TOO_LARGE, "file too large")
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise IngestionError("file must be UTF-8 text") from exc
+        raise IngestionError(INVALID_CONTENT, "file must be UTF-8 text") from exc
     if not text.strip():
-        raise IngestionError("file is empty")
+        raise IngestionError(EMPTY, "file is empty")
     if content_type in {"text/csv", "application/csv"} or lowered.endswith(".csv"):
         # Index each row as `column: value` lines; a header-only file renders to nothing.
         try:
             text = csv_to_text(text)
         except csv.Error as exc:
-            raise IngestionError("file is not valid CSV") from exc
+            raise IngestionError(INVALID_CONTENT, "file is not valid CSV") from exc
         if not text.strip():
-            raise IngestionError("file is empty")
+            raise IngestionError(EMPTY, "file is empty")
     if content_type in HTML_TYPES or lowered.endswith((".html", ".htm")):
         # Keep the visible text only; markup and script bodies are not indexed.
         text = html_to_text(text)
         if not text.strip():
-            raise IngestionError("file is empty")
+            raise IngestionError(EMPTY, "file is empty")
     if content_type in JSON_TYPES or lowered.endswith(".json"):
         # Flatten nested keys into `path: value` lines; null and empty values are not indexed.
         try:
             text = json_to_text(text)
         except (json.JSONDecodeError, RecursionError) as exc:
-            raise IngestionError("file is not valid JSON") from exc
+            raise IngestionError(INVALID_CONTENT, "file is not valid JSON") from exc
         if not text.strip():
-            raise IngestionError("file is empty")
+            raise IngestionError(EMPTY, "file is empty")
 
     content_hash = hashlib.sha256(data).hexdigest()
     duplicate = db.scalar(
