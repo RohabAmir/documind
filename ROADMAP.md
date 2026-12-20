@@ -55,7 +55,7 @@ time.
 - [ ] Add `GET /orgs/{slug}/audit-log` with pagination (admins only)
 
 ## Phase 3: Retrieval (RAG core)
-- [ ] Add an `EmbeddingProvider` protocol and a deterministic hashing embedder for tests
+- [x] Add an `EmbeddingProvider` protocol and a deterministic hashing embedder for tests
 - [ ] Add a `VectorStore` protocol with an in-memory cosine-similarity implementation
 - [ ] Embed chunks at ingestion time through the embedding provider
 - [ ] Add `POST /orgs/{slug}/search` for semantic search returning the top-k chunks with scores
