@@ -57,7 +57,9 @@ time.
 ## Phase 3: Retrieval (RAG core)
 - [x] Add an `EmbeddingProvider` protocol and a deterministic hashing embedder for tests
 - [x] Add a `VectorStore` protocol with an in-memory cosine-similarity implementation
-- [ ] Embed chunks at ingestion time through the embedding provider
+- [x] Add an indexing service that embeds a document's chunks in one batch into a `VectorStore`
+  - [ ] Call the indexer from document ingestion once a persistent vector store exists
+  - [ ] Remove a document's vectors when the document is deleted
 - [ ] Add `POST /orgs/{slug}/search` for semantic search returning the top-k chunks with scores
 - [ ] Add a pgvector-backed `VectorStore` implementation (used when the database is Postgres)
 - [ ] Add a Voyage AI embedding provider selected by settings (no network in tests)
