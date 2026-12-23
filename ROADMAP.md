@@ -63,7 +63,7 @@ time.
 - [ ] Add `POST /orgs/{slug}/search` for semantic search returning the top-k chunks with scores
 - [ ] Add a pgvector-backed `VectorStore` implementation (used when the database is Postgres)
 - [ ] Add a Voyage AI embedding provider selected by settings (no network in tests)
-- [ ] Add BM25 keyword search over chunks
+- [x] Add BM25 keyword search over chunks
 - [ ] Add hybrid search combining vector and keyword results with reciprocal rank fusion
 - [ ] Add metadata filters to search (document IDs, created date range)
 - [ ] Add a `min_score` threshold and deduplicate near-identical chunks in results
