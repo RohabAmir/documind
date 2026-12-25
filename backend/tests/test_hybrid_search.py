@@ -1,6 +1,10 @@
 import pytest
 
-from app.services.hybrid_search import DEFAULT_RRF_K, reciprocal_rank_fusion
+from app.llm.embeddings import HashingEmbedder
+from app.services.hybrid_search import DEFAULT_RRF_K, hybrid_search, reciprocal_rank_fusion
+from app.services.indexing import chunk_key, index_document_chunks
+from app.services.keyword_search import BM25Index
+from app.services.vector_store import InMemoryVectorStore, SearchHit
 
 
 def test_single_list_keeps_its_order():
@@ -89,3 +93,106 @@ def test_invalid_k_rejected(k):
 def test_invalid_limit_rejected(limit):
     with pytest.raises(ValueError):
         reciprocal_rank_fusion([["a"]], limit=limit)
+
+
+DIMENSIONS = 64
+
+
+class FixedVectorStore:
+    """Returns the same ranked keys for every query, so each retriever's input is known."""
+
+    def __init__(self, keys: list[str]):
+        self._keys = keys
+
+    def upsert(self, key: str, vector: list[float]) -> None:
+        raise NotImplementedError
+
+    def remove(self, key: str) -> None:
+        raise NotImplementedError
+
+    def search(self, query: list[float], top_k: int) -> list[SearchHit]:
+        hits = [SearchHit(key=key, score=1.0 - i * 0.01) for i, key in enumerate(self._keys)]
+        return hits[:top_k]
+
+
+def _index_chunks(chunks: list[str]):
+    """Index the same chunks into a vector store and a keyword index, keyed identically."""
+    embedder = HashingEmbedder(dimensions=DIMENSIONS)
+    vectors = InMemoryVectorStore(dimensions=DIMENSIONS)
+    keywords = BM25Index()
+    index_document_chunks(vectors, embedder, document_id=1, chunks=chunks)
+    for position, text in enumerate(chunks):
+        keywords.add(chunk_key(1, position), text)
+    return embedder, vectors, keywords
+
+
+def test_hybrid_search_ranks_the_matching_chunk_first():
+    chunks = [
+        "refund policy for annual plans",
+        "soil chemistry of alpine meadows",
+        "annual billing and refund requests",
+    ]
+    embedder, vectors, keywords = _index_chunks(chunks)
+
+    hits = hybrid_search(
+        "refund policy", embedder=embedder, vectors=vectors, keywords=keywords, limit=3
+    )
+
+    assert hits[0].key == chunk_key(1, 0)
+
+
+def test_keys_from_both_retrievers_are_fused_into_one_ranking():
+    embedder = HashingEmbedder(dimensions=DIMENSIONS)
+    vectors = FixedVectorStore(["semantic-only", "shared"])
+    keywords = BM25Index()
+    keywords.add("shared", "invoice refund")
+    keywords.add("keyword-only", "refund refund refund")
+
+    hits = hybrid_search("refund", embedder=embedder, vectors=vectors, keywords=keywords, limit=5)
+
+    keys = [hit.key for hit in hits]
+    assert set(keys) == {"semantic-only", "shared", "keyword-only"}
+    assert keys[0] == "shared"
+
+
+def test_empty_query_returns_no_hits():
+    embedder, vectors, keywords = _index_chunks(["some indexed text"])
+
+    assert hybrid_search("", embedder=embedder, vectors=vectors, keywords=keywords) == []
+    assert hybrid_search("  !!  ", embedder=embedder, vectors=vectors, keywords=keywords) == []
+
+
+def test_empty_indexes_return_no_hits():
+    embedder = HashingEmbedder(dimensions=DIMENSIONS)
+    vectors = InMemoryVectorStore(dimensions=DIMENSIONS)
+    keywords = BM25Index()
+
+    assert hybrid_search("anything", embedder=embedder, vectors=vectors, keywords=keywords) == []
+
+
+def test_limit_caps_the_fused_results():
+    embedder, vectors, keywords = _index_chunks(["alpha beta", "alpha gamma", "alpha delta"])
+
+    hits = hybrid_search("alpha", embedder=embedder, vectors=vectors, keywords=keywords, limit=2)
+
+    assert len(hits) == 2
+
+
+def test_candidates_limit_each_retriever_before_fusion():
+    embedder = HashingEmbedder(dimensions=DIMENSIONS)
+    vectors = FixedVectorStore(["v1", "v2", "v3"])
+    keywords = BM25Index()
+
+    hits = hybrid_search(
+        "nothing matches", embedder=embedder, vectors=vectors, keywords=keywords, candidates=2
+    )
+
+    assert [hit.key for hit in hits] == ["v1", "v2"]
+
+
+@pytest.mark.parametrize("kwargs", [{"limit": 0}, {"candidates": 0}])
+def test_invalid_hybrid_bounds_rejected(kwargs):
+    embedder, vectors, keywords = _index_chunks(["text"])
+
+    with pytest.raises(ValueError):
+        hybrid_search("text", embedder=embedder, vectors=vectors, keywords=keywords, **kwargs)

@@ -12,7 +12,12 @@ ranked result by mapping hits to keys first.
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.llm.embeddings import EmbeddingProvider
+from app.services.keyword_search import BM25Index, tokenize
+from app.services.vector_store import VectorStore
+
 DEFAULT_RRF_K = 60
+DEFAULT_CANDIDATES = 50
 
 
 @dataclass(frozen=True)
@@ -48,3 +53,31 @@ def reciprocal_rank_fusion(
     hits = [FusedHit(key=key, score=score) for key, score in scores.items()]
     hits.sort(key=lambda hit: (-hit.score, hit.key))
     return hits[:limit]
+
+
+def hybrid_search(
+    query: str,
+    *,
+    embedder: EmbeddingProvider,
+    vectors: VectorStore,
+    keywords: BM25Index,
+    limit: int = 10,
+    candidates: int = DEFAULT_CANDIDATES,
+) -> list[FusedHit]:
+    """Run vector and keyword retrieval over the same chunk keys and fuse their rankings.
+
+    Each retriever returns up to ``candidates`` keys, and reciprocal rank fusion merges them into
+    at most ``limit`` hits. A query with no word tokens (for example an empty string) returns no
+    hits, because it has no meaning for either retriever.
+    """
+    if limit < 1:
+        raise ValueError("limit must be at least 1")
+    if candidates < 1:
+        raise ValueError("candidates must be at least 1")
+    if not tokenize(query):
+        return []
+
+    query_vector = embedder.embed([query])[0]
+    vector_keys = [hit.key for hit in vectors.search(query_vector, top_k=candidates)]
+    keyword_keys = [hit.key for hit in keywords.search(query, limit=candidates)]
+    return reciprocal_rank_fusion([vector_keys, keyword_keys], limit=limit)
