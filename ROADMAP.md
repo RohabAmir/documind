@@ -61,6 +61,9 @@ time.
   - [ ] Call the indexer from document ingestion once a persistent vector store exists
   - [ ] Remove a document's vectors when the document is deleted
 - [ ] Add `POST /orgs/{slug}/search` for semantic search returning the top-k chunks with scores
+  - [x] Add a `semantic_search` service that embeds the query and returns the top-k hits from a VectorStore
+  - [ ] Add the search route, scoped to the organization (unknown orgs return 404)
+  - [ ] Drop hits that belong to other organizations and map the remaining hits to chunk rows
 - [ ] Add a pgvector-backed `VectorStore` implementation (used when the database is Postgres)
 - [ ] Add a Voyage AI embedding provider selected by settings (no network in tests)
 - [x] Add BM25 keyword search over chunks
