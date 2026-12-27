@@ -12,6 +12,17 @@ def chunk_key(document_id: int, position: int) -> str:
     return f"{document_id}:{position}"
 
 
+def parse_chunk_key(key: str) -> tuple[int, int] | None:
+    """Return ``(document_id, position)`` for a key made by ``chunk_key``, or None if malformed."""
+    document_part, sep, position_part = key.partition(":")
+    if not sep:
+        return None
+    try:
+        return int(document_part), int(position_part)
+    except ValueError:
+        return None
+
+
 def index_document_chunks(
     store: VectorStore,
     embedder: EmbeddingProvider,
