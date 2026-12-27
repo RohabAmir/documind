@@ -1,0 +1,107 @@
+from app.models import Document
+from app.services.indexing import index_document_chunks
+
+
+def add_indexed_document(client, db_session, org_id: int, chunks: list[str]) -> Document:
+    doc = Document(
+        organization_id=org_id,
+        title="doc",
+        filename="doc.txt",
+        content_type="text/plain",
+        size_bytes=100,
+        chunk_count=len(chunks),
+    )
+    db_session.add(doc)
+    db_session.commit()
+    db_session.refresh(doc)
+    store = client.app.state.vector_store
+    index_document_chunks(store, client.app.state.embedder, doc.id, chunks)
+    return doc
+
+
+def search(client, slug: str, query: str, top_k: int = 5):
+    return client.post(f"/api/v1/orgs/{slug}/search", json={"query": query, "top_k": top_k})
+
+
+def test_unknown_org_returns_404(client):
+    res = search(client, "nope", "invoice")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "not_found"
+
+
+def test_empty_index_returns_no_items(client, org):
+    res = search(client, org["slug"], "invoice")
+    assert res.status_code == 200
+    assert res.json() == {"items": []}
+
+
+def test_returns_best_matching_chunks_first(client, db_session, org):
+    doc = add_indexed_document(
+        client,
+        db_session,
+        org["id"],
+        ["invoice payment due next week", "the weather is sunny today"],
+    )
+
+    res = search(client, org["slug"], "invoice payment")
+
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert items[0]["document_id"] == doc.id
+    assert items[0]["position"] == 0
+    scores = [item["score"] for item in items]
+    assert scores == sorted(scores, reverse=True)
+
+
+def test_hits_from_other_organizations_are_dropped(client, db_session, org):
+    mine = add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+    other_org = client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"}).json()
+    add_indexed_document(client, db_session, other_org["id"], ["invoice payment due"])
+
+    res = search(client, org["slug"], "invoice payment")
+
+    assert [item["document_id"] for item in res.json()["items"]] == [mine.id]
+
+
+def test_deleted_document_hits_are_dropped(client, db_session, org):
+    doc = add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+    db_session.delete(doc)
+    db_session.commit()
+
+    res = search(client, org["slug"], "invoice payment")
+
+    assert res.status_code == 200
+    assert res.json() == {"items": []}
+
+
+def test_top_k_limits_the_number_of_items(client, db_session, org):
+    add_indexed_document(
+        client,
+        db_session,
+        org["id"],
+        ["invoice payment due", "invoice reminder sent", "invoice archived"],
+    )
+
+    res = search(client, org["slug"], "invoice", top_k=2)
+
+    assert len(res.json()["items"]) == 2
+
+
+def test_top_k_out_of_range_is_rejected(client, org):
+    assert search(client, org["slug"], "invoice", top_k=0).status_code == 422
+    assert search(client, org["slug"], "invoice", top_k=51).status_code == 422
+
+
+def test_blank_query_is_rejected(client, org):
+    res = client.post(f"/api/v1/orgs/{org['slug']}/search", json={"query": ""})
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "validation_error"
+
+
+def test_punctuation_only_query_returns_no_items(client, db_session, org):
+    add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+
+    res = search(client, org["slug"], "?!")
+
+    assert res.status_code == 200
+    assert res.json() == {"items": []}
