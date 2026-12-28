@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.llm.embeddings import EmbeddingProvider
-from app.models import Document
+from app.models import Document, DocumentChunk
 from app.services.indexing import parse_chunk_key
 from app.services.keyword_search import tokenize
 from app.services.vector_store import SearchHit, VectorStore
@@ -19,8 +19,10 @@ from app.services.vector_store import SearchHit, VectorStore
 
 @dataclass(frozen=True)
 class ChunkHit:
+    chunk_id: int
     document_id: int
     position: int
+    content: str
     score: float
 
 
@@ -57,12 +59,15 @@ def search_organization(
 
     The store is shared by every tenant, so hits are checked against the organization's document
     IDs before they are returned. Hits for other organizations, and for documents that were
-    deleted after indexing, are dropped. Filtering happens after the top-k cut, so a page can
-    hold fewer than ``top_k`` hits when other tenants rank higher.
+    deleted after indexing, are dropped. Each surviving hit is mapped to its ``DocumentChunk``
+    row for the chunk id and content; a hit whose chunk row no longer exists is dropped too.
+    Filtering happens after the top-k cut, so a page can hold fewer than ``top_k`` hits when
+    other tenants rank higher.
     """
     hits = semantic_search(query, embedder=embedder, store=store, top_k=top_k)
     parsed = [(parse_chunk_key(hit.key), hit.score) for hit in hits]
-    candidate_ids = {key[0] for key, _ in parsed if key is not None}
+    candidates = [(key, score) for key, score in parsed if key is not None]
+    candidate_ids = {key[0] for key, _ in candidates}
     if not candidate_ids:
         return []
     owned_ids = set(
@@ -73,8 +78,30 @@ def search_organization(
             )
         )
     )
-    return [
-        ChunkHit(document_id=key[0], position=key[1], score=score)
-        for key, score in parsed
-        if key is not None and key[0] in owned_ids
-    ]
+    owned = [(key, score) for key, score in candidates if key[0] in owned_ids]
+    if not owned:
+        return []
+    rows = db.execute(
+        select(
+            DocumentChunk.id,
+            DocumentChunk.document_id,
+            DocumentChunk.position,
+            DocumentChunk.content,
+        ).where(DocumentChunk.document_id.in_({key[0] for key, _ in owned}))
+    ).all()
+    chunks_by_position = {(row.document_id, row.position): row for row in rows}
+    result: list[ChunkHit] = []
+    for (document_id, position), score in owned:
+        row = chunks_by_position.get((document_id, position))
+        if row is None:
+            continue
+        result.append(
+            ChunkHit(
+                chunk_id=row.id,
+                document_id=document_id,
+                position=position,
+                content=row.content,
+                score=score,
+            )
+        )
+    return result

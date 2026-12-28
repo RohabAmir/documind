@@ -64,7 +64,7 @@ time.
   - [x] Add a `semantic_search` service that embeds the query and returns the top-k hits from a VectorStore
   - [x] Add the search route, scoped to the organization (unknown orgs return 404)
   - [x] Drop hits that belong to other organizations (and hits for deleted documents)
-  - [ ] Map the remaining hits to their `DocumentChunk` rows (chunk id and content)
+  - [x] Map the remaining hits to their `DocumentChunk` rows (chunk id and content)
   - [ ] Filter inside the VectorStore so other organizations' hits cannot starve the top-k results
 - [ ] Add a pgvector-backed `VectorStore` implementation (used when the database is Postgres)
 - [ ] Add a Voyage AI embedding provider selected by settings (no network in tests)

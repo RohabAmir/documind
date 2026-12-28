@@ -7,8 +7,10 @@ class SearchRequest(BaseModel):
 
 
 class SearchHitRead(BaseModel):
+    chunk_id: int
     document_id: int
     position: int
+    content: str
     score: float
 
 
