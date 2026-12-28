@@ -1,4 +1,4 @@
-from app.models import Document
+from app.models import Document, DocumentChunk
 from app.services.indexing import index_document_chunks
 
 
@@ -14,6 +14,10 @@ def add_indexed_document(client, db_session, org_id: int, chunks: list[str]) -> 
     db_session.add(doc)
     db_session.commit()
     db_session.refresh(doc)
+    db_session.add_all(
+        DocumentChunk(document_id=doc.id, position=i, content=text) for i, text in enumerate(chunks)
+    )
+    db_session.commit()
     store = client.app.state.vector_store
     index_document_chunks(store, client.app.state.embedder, doc.id, chunks)
     return doc
@@ -51,6 +55,40 @@ def test_returns_best_matching_chunks_first(client, db_session, org):
     assert items[0]["position"] == 0
     scores = [item["score"] for item in items]
     assert scores == sorted(scores, reverse=True)
+
+
+def test_items_include_chunk_id_and_content(client, db_session, org):
+    doc = add_indexed_document(
+        client,
+        db_session,
+        org["id"],
+        ["invoice payment due next week", "the weather is sunny today"],
+    )
+    chunk = db_session.query(DocumentChunk).filter_by(document_id=doc.id, position=0).one()
+
+    res = search(client, org["slug"], "invoice payment", top_k=1)
+
+    item = res.json()["items"][0]
+    assert set(item) == {"chunk_id", "document_id", "position", "content", "score"}
+    assert item["chunk_id"] == chunk.id
+    assert item["document_id"] == doc.id
+    assert item["position"] == 0
+    assert item["content"] == "invoice payment due next week"
+
+
+def test_hits_without_a_chunk_row_are_dropped(client, db_session, org):
+    doc = add_indexed_document(
+        client,
+        db_session,
+        org["id"],
+        ["invoice payment due", "invoice reminder sent"],
+    )
+    db_session.query(DocumentChunk).filter_by(document_id=doc.id, position=0).delete()
+    db_session.commit()
+
+    res = search(client, org["slug"], "invoice payment")
+
+    assert [item["position"] for item in res.json()["items"]] == [1]
 
 
 def test_hits_from_other_organizations_are_dropped(client, db_session, org):
