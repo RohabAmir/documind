@@ -98,6 +98,22 @@ def test_query_without_word_tokens_returns_nothing_without_embedding(query):
     assert embedder.calls == []
 
 
+def test_key_filter_limits_hits_before_top_k():
+    embedder = HashingEmbedder(dimensions=64)
+    store = _indexed_store(embedder)
+
+    # Document 1 holds the best match for "refund policy", but only document 2 is allowed.
+    hits = semantic_search(
+        "refund policy",
+        embedder=embedder,
+        store=store,
+        top_k=1,
+        key_filter=lambda key: key.startswith("2:"),
+    )
+
+    assert [hit.key for hit in hits] == [chunk_key(2, 0)]
+
+
 def test_top_k_below_one_is_rejected():
     embedder = HashingEmbedder(dimensions=64)
     store = _indexed_store(embedder)

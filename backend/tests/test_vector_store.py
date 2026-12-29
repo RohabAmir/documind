@@ -152,3 +152,29 @@ def test_retrieves_the_matching_text_with_the_hashing_embedder():
 def test_in_memory_store_satisfies_protocol():
     store: VectorStore = InMemoryVectorStore(dimensions=2)
     assert store.search([1.0, 0.0], top_k=1) == []
+
+
+def test_key_filter_is_applied_before_the_top_k_cut():
+    store = InMemoryVectorStore(dimensions=2)
+    store.upsert("blocked", [1.0, 0.0])
+    store.upsert("allowed-far", [0.0, 1.0])
+    store.upsert("allowed-near", [1.0, 1.0])
+
+    hits = store.search([1.0, 0.0], top_k=1, key_filter=lambda key: key.startswith("allowed"))
+
+    assert [hit.key for hit in hits] == ["allowed-near"]
+
+
+def test_key_filter_that_rejects_everything_returns_no_hits():
+    store = InMemoryVectorStore(dimensions=2)
+    store.upsert("doc", [1.0, 0.0])
+
+    assert store.search([1.0, 0.0], top_k=5, key_filter=lambda key: False) == []
+
+
+def test_no_key_filter_keeps_every_key():
+    store = InMemoryVectorStore(dimensions=2)
+    store.upsert("a", [1.0, 0.0])
+    store.upsert("b", [0.0, 1.0])
+
+    assert len(store.search([1.0, 0.0], top_k=5, key_filter=None)) == 2

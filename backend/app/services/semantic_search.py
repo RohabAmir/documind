@@ -14,7 +14,7 @@ from app.llm.embeddings import EmbeddingProvider
 from app.models import Document, DocumentChunk
 from app.services.indexing import parse_chunk_key
 from app.services.keyword_search import tokenize
-from app.services.vector_store import SearchHit, VectorStore
+from app.services.vector_store import KeyFilter, SearchHit, VectorStore
 
 
 @dataclass(frozen=True)
@@ -32,18 +32,21 @@ def semantic_search(
     embedder: EmbeddingProvider,
     store: VectorStore,
     top_k: int = 5,
+    key_filter: KeyFilter | None = None,
 ) -> list[SearchHit]:
     """Return up to ``top_k`` hits for ``query``, best first, with cosine scores.
 
-    A query with no word tokens (for example an empty string or only punctuation) returns no
-    hits without calling the embedder, because its vector would carry no meaning.
+    ``key_filter``, when given, is applied inside the store before the top-k cut, so keys it
+    rejects never take up result slots. A query with no word tokens (for example an empty
+    string or only punctuation) returns no hits without calling the embedder, because its
+    vector would carry no meaning.
     """
     if top_k < 1:
         raise ValueError("top_k must be at least 1")
     if not tokenize(query):
         return []
     query_vector = embedder.embed([query])[0]
-    return store.search(query_vector, top_k=top_k)
+    return store.search(query_vector, top_k=top_k, key_filter=key_filter)
 
 
 def search_organization(
@@ -57,28 +60,26 @@ def search_organization(
 ) -> list[ChunkHit]:
     """Semantic search limited to the documents of one organization.
 
-    The store is shared by every tenant, so hits are checked against the organization's document
-    IDs before they are returned. Hits for other organizations, and for documents that were
-    deleted after indexing, are dropped. Each surviving hit is mapped to its ``DocumentChunk``
-    row for the chunk id and content; a hit whose chunk row no longer exists is dropped too.
-    Filtering happens after the top-k cut, so a page can hold fewer than ``top_k`` hits when
-    other tenants rank higher.
+    The store is shared by every tenant, so the organization's live document IDs are loaded
+    first and passed to the store as a key filter. Hits for other organizations, and for
+    documents deleted after indexing, are rejected inside the store, before the top-k cut, so
+    other tenants' hits never take up result slots and a page is full whenever this
+    organization has enough matching chunks. Each surviving hit is mapped to its
+    ``DocumentChunk`` row for the chunk id and content; a hit whose chunk row no longer exists
+    is dropped too.
     """
-    hits = semantic_search(query, embedder=embedder, store=store, top_k=top_k)
-    parsed = [(parse_chunk_key(hit.key), hit.score) for hit in hits]
-    candidates = [(key, score) for key, score in parsed if key is not None]
-    candidate_ids = {key[0] for key, _ in candidates}
-    if not candidate_ids:
-        return []
     owned_ids = set(
-        db.scalars(
-            select(Document.id).where(
-                Document.organization_id == organization_id,
-                Document.id.in_(candidate_ids),
-            )
-        )
+        db.scalars(select(Document.id).where(Document.organization_id == organization_id))
     )
-    owned = [(key, score) for key, score in candidates if key[0] in owned_ids]
+    if not owned_ids:
+        return []
+
+    def owned_key(key: str) -> bool:
+        parsed = parse_chunk_key(key)
+        return parsed is not None and parsed[0] in owned_ids
+
+    hits = semantic_search(query, embedder=embedder, store=store, top_k=top_k, key_filter=owned_key)
+    owned = [(key, hit.score) for hit in hits if (key := parse_chunk_key(hit.key)) is not None]
     if not owned:
         return []
     rows = db.execute(

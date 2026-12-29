@@ -101,6 +101,18 @@ def test_hits_from_other_organizations_are_dropped(client, db_session, org):
     assert [item["document_id"] for item in res.json()["items"]] == [mine.id]
 
 
+def test_other_organizations_cannot_take_up_top_k_slots(client, db_session, org):
+    mine = add_indexed_document(client, db_session, org["id"], ["invoice payment due next week"])
+    other_org = client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"}).json()
+    # The other tenant's chunk is an exact match, so it outranks ours for this query.
+    add_indexed_document(client, db_session, other_org["id"], ["invoice payment"])
+
+    res = search(client, org["slug"], "invoice payment", top_k=1)
+
+    assert res.status_code == 200
+    assert [item["document_id"] for item in res.json()["items"]] == [mine.id]
+
+
 def test_deleted_document_hits_are_dropped(client, db_session, org):
     doc = add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
     db_session.delete(doc)
