@@ -1,5 +1,7 @@
 import hashlib
 
+from app.services.indexing import chunk_key, index_document_chunks
+
 
 def upload(client, slug="acme", text="Hello world.\n\nSecond paragraph.", name="notes.md"):
     files = {"file": (name, text.encode(), "text/markdown")}
@@ -21,6 +23,26 @@ def test_upload_list_get_chunks_delete(client, org):
 
     assert client.delete(f"/api/v1/orgs/acme/documents/{doc['id']}").status_code == 204
     assert client.get("/api/v1/orgs/acme/documents").json()["items"] == []
+
+
+def test_delete_removes_only_that_documents_vectors(client, org):
+    long_text = "\n\n".join(f"Paragraph {i}. " + "filler words " * 120 for i in range(4))
+    doc_a = upload(client, text=long_text, name="a.md").json()
+    doc_b = upload(client, text="A second, unrelated note.", name="b.md").json()
+    store = client.app.state.vector_store
+    embedder = client.app.state.embedder
+    chunks_a = client.get(f"/api/v1/orgs/acme/documents/{doc_a['id']}/chunks").json()
+    assert len(chunks_a) > 1  # the removal must cover more than one position
+    index_document_chunks(store, embedder, doc_a["id"], [c["content"] for c in chunks_a])
+    index_document_chunks(store, embedder, doc_b["id"], ["A second, unrelated note."])
+    assert len(store) == len(chunks_a) + 1
+
+    res = client.delete(f"/api/v1/orgs/acme/documents/{doc_a['id']}")
+
+    assert res.status_code == 204
+    assert len(store) == 1
+    query = embedder.embed(["anything"])[0]
+    assert [hit.key for hit in store.search(query, top_k=10)] == [chunk_key(doc_b["id"], 0)]
 
 
 def test_list_paginates_newest_first(client, org):

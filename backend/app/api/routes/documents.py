@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 
-from app.api.deps import AppSettings, CurrentOrg, DbSession
+from app.api.deps import AppSettings, CurrentOrg, DbSession, Store
 from app.core.errors import ApiError
 from app.models import Document
 from app.schemas.document import (
@@ -18,6 +18,7 @@ from app.services.documents import (
     SortField,
     SortOrder,
     count_chunks,
+    delete_document,
     ingest_text_document,
     list_documents,
     rename_document,
@@ -99,6 +100,7 @@ def list_chunks(document_id: int, org: CurrentOrg, db: DbSession):
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_document(document_id: int, org: CurrentOrg, db: DbSession) -> None:
-    db.delete(_get_doc(db, org.id, document_id))
-    db.commit()
+def delete_document_endpoint(
+    document_id: int, org: CurrentOrg, db: DbSession, store: Store
+) -> None:
+    delete_document(db, store, _get_doc(db, org.id, document_id))
