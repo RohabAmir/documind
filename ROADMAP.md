@@ -59,7 +59,7 @@ time.
 - [x] Add a `VectorStore` protocol with an in-memory cosine-similarity implementation
 - [x] Add an indexing service that embeds a document's chunks in one batch into a `VectorStore`
   - [ ] Call the indexer from document ingestion once a persistent vector store exists
-  - [ ] Remove a document's vectors when the document is deleted
+  - [x] Remove a document's vectors when the document is deleted
 - [ ] Add `POST /orgs/{slug}/search` for semantic search returning the top-k chunks with scores
   - [x] Add a `semantic_search` service that embeds the query and returns the top-k hits from a VectorStore
   - [x] Add the search route, scoped to the organization (unknown orgs return 404)

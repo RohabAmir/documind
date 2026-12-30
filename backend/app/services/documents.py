@@ -13,7 +13,9 @@ from app.models import Document, DocumentChunk, Organization
 from app.services.chunking import chunk_text
 from app.services.csv_text import csv_to_text
 from app.services.html_text import html_to_text
+from app.services.indexing import remove_document_chunks
 from app.services.json_text import json_to_text
+from app.services.vector_store import VectorStore
 
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 JSON_TYPES = {"application/json"}
@@ -131,6 +133,20 @@ def rename_document(db: Session, doc: Document, *, title: str) -> Document:
     db.commit()
     db.refresh(doc)
     return doc
+
+
+def delete_document(db: Session, store: VectorStore, doc: Document) -> None:
+    """Delete a document, its chunk rows, and its vectors in the store.
+
+    The row is deleted first, so a failed commit leaves the vectors in place rather than
+    orphaning the document. Semantic search already drops hits for deleted documents, so a
+    failure while removing vectors afterwards is harmless to results.
+    """
+    document_id = doc.id
+    vector_count = count_chunks(db, document_id)
+    db.delete(doc)
+    db.commit()
+    remove_document_chunks(store, document_id, vector_count)
 
 
 def count_chunks(db: Session, document_id: int) -> int:
