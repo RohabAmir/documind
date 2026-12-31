@@ -73,6 +73,9 @@ time.
   - [x] Add a pure reciprocal rank fusion function over ranked key lists
   - [x] Run vector and keyword retrieval over the same chunks and fuse their rankings
   - [ ] Expose the fused results through the semantic search endpoint
+    - [ ] Let `hybrid_search` take a `key_filter` applied to both retrievers before fusion (tenant-safe)
+    - [ ] Build a per-organization BM25 index from live chunks and call the fused search from a service function
+    - [ ] Route the search endpoint through the fused search (or a `mode` parameter)
 - [ ] Add metadata filters to search (document IDs, created date range)
 - [ ] Add a `min_score` threshold and deduplicate near-identical chunks in results
 - [ ] Move ingestion to a background task and expose the document `status` (processing/ready/failed)

@@ -110,8 +110,10 @@ class FixedVectorStore:
     def remove(self, key: str) -> None:
         raise NotImplementedError
 
-    def search(self, query: list[float], top_k: int) -> list[SearchHit]:
+    def search(self, query: list[float], top_k: int, key_filter=None) -> list[SearchHit]:
         hits = [SearchHit(key=key, score=1.0 - i * 0.01) for i, key in enumerate(self._keys)]
+        if key_filter is not None:
+            hits = [hit for hit in hits if key_filter(hit.key)]
         return hits[:top_k]
 
 
@@ -188,6 +190,29 @@ def test_candidates_limit_each_retriever_before_fusion():
     )
 
     assert [hit.key for hit in hits] == ["v1", "v2"]
+
+
+def test_key_filter_hides_other_keys_from_both_retrievers():
+    embedder = HashingEmbedder(dimensions=DIMENSIONS)
+    vectors = FixedVectorStore(["mine-vector", "theirs-vector"])
+    keywords = BM25Index()
+    keywords.add("mine-keyword", "refund policy")
+    keywords.add("theirs-keyword", "refund policy refund")
+
+    def mine(key: str) -> bool:
+        return key.startswith("mine")
+
+    hits = hybrid_search(
+        "refund",
+        embedder=embedder,
+        vectors=vectors,
+        keywords=keywords,
+        limit=5,
+        key_filter=mine,
+    )
+
+    keys = {hit.key for hit in hits}
+    assert keys == {"mine-vector", "mine-keyword"}
 
 
 @pytest.mark.parametrize("kwargs", [{"limit": 0}, {"candidates": 0}])
