@@ -5,6 +5,7 @@ organization-scoped entry point, ``search_organization``, drops every hit that d
 the caller's organization before returning, so the shared store never leaks across tenants.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -79,8 +80,21 @@ def search_organization(
         return parsed is not None and parsed[0] in owned_ids
 
     hits = semantic_search(query, embedder=embedder, store=store, top_k=top_k, key_filter=owned_key)
-    owned = [(key, hit.score) for hit in hits if (key := parse_chunk_key(hit.key)) is not None]
-    if not owned:
+    return chunks_for_scored_keys(db, [(hit.key, hit.score) for hit in hits])
+
+
+def chunks_for_scored_keys(db: Session, scored: Sequence[tuple[str, float]]) -> list[ChunkHit]:
+    """Map ``(chunk key, score)`` pairs, best first, to their ``DocumentChunk`` rows.
+
+    Malformed keys and keys whose chunk row no longer exists are dropped, so the order and
+    scores of the survivors are unchanged.
+    """
+    parsed: list[tuple[tuple[int, int], float]] = []
+    for key, score in scored:
+        location = parse_chunk_key(key)
+        if location is not None:
+            parsed.append((location, score))
+    if not parsed:
         return []
     rows = db.execute(
         select(
@@ -88,11 +102,11 @@ def search_organization(
             DocumentChunk.document_id,
             DocumentChunk.position,
             DocumentChunk.content,
-        ).where(DocumentChunk.document_id.in_({key[0] for key, _ in owned}))
+        ).where(DocumentChunk.document_id.in_({document_id for (document_id, _), _ in parsed}))
     ).all()
     chunks_by_position = {(row.document_id, row.position): row for row in rows}
     result: list[ChunkHit] = []
-    for (document_id, position), score in owned:
+    for (document_id, position), score in parsed:
         row = chunks_by_position.get((document_id, position))
         if row is None:
             continue
