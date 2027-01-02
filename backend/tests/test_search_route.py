@@ -155,3 +155,84 @@ def test_punctuation_only_query_returns_no_items(client, db_session, org):
 
     assert res.status_code == 200
     assert res.json() == {"items": []}
+
+
+def search_hybrid(client, slug: str, query: str, top_k: int = 5):
+    return client.post(
+        f"/api/v1/orgs/{slug}/search",
+        json={"query": query, "top_k": top_k, "mode": "hybrid"},
+    )
+
+
+def test_mode_defaults_to_semantic_scores(client, db_session, org):
+    add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+
+    res = search(client, org["slug"], "invoice payment")
+
+    # Cosine similarity of a matching chunk is well above any RRF score (max 2 / (60 + 1)).
+    assert res.json()["items"][0]["score"] > 2 / 61
+
+
+def test_hybrid_mode_returns_fused_hits_with_chunk_fields(client, db_session, org):
+    doc = add_indexed_document(
+        client,
+        db_session,
+        org["id"],
+        ["invoice payment due next week", "the weather is sunny today"],
+    )
+
+    res = search_hybrid(client, org["slug"], "invoice payment")
+
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert items[0]["document_id"] == doc.id
+    assert items[0]["position"] == 0
+    assert items[0]["content"] == "invoice payment due next week"
+    assert set(items[0]) == {"chunk_id", "document_id", "position", "content", "score"}
+    # RRF scores are sums of 1 / (60 + rank) over two rankings, so they never exceed 2 / 61.
+    assert all(0 < item["score"] <= 2 / 61 for item in items)
+
+
+def test_hybrid_mode_never_returns_other_organizations(client, db_session, org):
+    mine = add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+    other_org = client.post("/api/v1/orgs", json={"name": "Globex", "slug": "globex"}).json()
+    add_indexed_document(client, db_session, other_org["id"], ["invoice payment due"])
+
+    res = search_hybrid(client, org["slug"], "invoice payment")
+
+    assert [item["document_id"] for item in res.json()["items"]] == [mine.id]
+
+
+def test_hybrid_mode_drops_deleted_documents(client, db_session, org):
+    doc = add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+    db_session.delete(doc)
+    db_session.commit()
+
+    res = search_hybrid(client, org["slug"], "invoice payment")
+
+    assert res.status_code == 200
+    assert res.json() == {"items": []}
+
+
+def test_hybrid_mode_unknown_org_returns_404(client):
+    res = search_hybrid(client, "nope", "invoice")
+    assert res.status_code == 404
+    assert res.json()["error"]["code"] == "not_found"
+
+
+def test_hybrid_mode_punctuation_only_query_returns_no_items(client, db_session, org):
+    add_indexed_document(client, db_session, org["id"], ["invoice payment due"])
+
+    res = search_hybrid(client, org["slug"], "?!")
+
+    assert res.status_code == 200
+    assert res.json() == {"items": []}
+
+
+def test_unknown_mode_is_rejected(client, org):
+    res = client.post(
+        f"/api/v1/orgs/{org['slug']}/search",
+        json={"query": "invoice", "mode": "fuzzy"},
+    )
+    assert res.status_code == 422
+    assert res.json()["error"]["code"] == "validation_error"
